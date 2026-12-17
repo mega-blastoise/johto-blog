@@ -1,3 +1,4 @@
+import { parsePtcglLine } from "@johto-ai/decklist";
 import type {
   Decklist,
   DecklistCard,
@@ -10,11 +11,6 @@ export const DECK_SIZE = 60;
 const decklistFence = /^```decklist[^\S\n]*\n([\s\S]*?)\n```[^\S\n]*$/gmu;
 const sectionHeader = /^(pok[ée]mon|trainer|energy)\s*:\s*(\d+)$/iu;
 const totalLine = /^total cards\s*:\s*(\d+)$/iu;
-const cardLine = /^(\d+)\s+(.+)$/u;
-// "Name SET 123" as exported by PTCG Live. Set codes are short uppercase tokens
-// (TWM, PR-SV); collector numbers may carry a prefix (TG01, GG35).
-const setAndNumber =
-  /^(.*\S)\s+([A-Z][A-Z0-9-]{1,5})\s+([A-Z]{0,3}\d+[a-z]?)$/u;
 
 function sectionKind(label: string): DecklistSectionKind {
   const normalized = label.toLowerCase();
@@ -22,11 +18,18 @@ function sectionKind(label: string): DecklistSectionKind {
   return normalized === "trainer" ? "trainer" : "energy";
 }
 
-function parseCard(count: number, rest: string): DecklistCard {
-  const match = setAndNumber.exec(rest);
-  if (!match) return { count, name: rest.trim() };
-  const [, name = rest, set, number] = match;
-  return { count, name, set, number };
+/**
+ * One card line, read by the shared @johto-ai/decklist parser ("Name SET 123",
+ * including digit-led codes such as 30C, or a name-only placeholder). This
+ * module keeps only the article rules: sections, declared counts and 60 cards.
+ */
+function parseCard(line: string): DecklistCard | null {
+  const card = parsePtcglLine(line);
+  if (!card) return null;
+  const { quantity: count, name, setCode, number } = card;
+  return setCode && number
+    ? { count, name, set: setCode, number }
+    : { count, name };
 }
 
 /** Parses a PTCG Live export (or the same shape typed by hand) and checks it is a legal 60. */
@@ -71,7 +74,7 @@ export function parseDecklist(source: string): Decklist {
       continue;
     }
 
-    const card = cardLine.exec(line);
+    const card = parseCard(line);
     if (!card) {
       throw new Error(`decklist line is not "<count> <card>": ${line}`);
     }
@@ -80,10 +83,9 @@ export function parseDecklist(source: string): Decklist {
         `decklist card appears before a "Pokémon:", "Trainer:" or "Energy:" header: ${line}`,
       );
     }
-    const count = Number(card[1]);
-    if (count < 1)
+    if (card.count < 1)
       throw new Error(`decklist card count must be at least 1: ${line}`);
-    current.cards.push(parseCard(count, card[2] ?? ""));
+    current.cards.push(card);
   }
   closeSection();
 
