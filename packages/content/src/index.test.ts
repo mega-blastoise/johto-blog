@@ -83,6 +83,24 @@ describe("parseDecklist", () => {
     expect(() => parseDecklist(short)).toThrow("decklist has 59 cards");
   });
 
+  test("keeps set codes that start with a digit (30C)", () => {
+    const list = parseDecklist(
+      legalList.replace("4 Dreepy TWM 128", "4 Charizard 30C 4"),
+    );
+    expect(list.sections[0]?.cards[0]).toEqual({
+      count: 4,
+      name: "Charizard",
+      set: "30C",
+      number: "4",
+    });
+  });
+
+  test("rejects a line that is not a card", () => {
+    expect(() =>
+      parseDecklist(legalList.replace("4 Dreepy TWM 128", "Dreepy TWM 128")),
+    ).toThrow('not "<count> <card>"');
+  });
+
   test("rejects cards before any section header", () => {
     expect(() => parseDecklist("4 Dreepy TWM 128")).toThrow("before a");
   });

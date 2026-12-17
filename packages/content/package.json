@@ -24,6 +24,7 @@
     "test": "bun test --pass-with-no-tests"
   },
   "dependencies": {
+    "@johto-ai/decklist": "0.1.0-preview.2",
     "@prize-map/types": "workspace:*",
     "yaml": "^2.8.1",
     "zod": "^4.1.12"
